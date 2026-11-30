@@ -1,0 +1,122 @@
+name: Build VEE Engine AAR
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "VEE-Engine-1.0-source.zip"
+      - ".github/workflows/vee-engine-build.yml"
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vee-engine-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-aar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Extract engine source archive
+        shell: bash
+        run: |
+          test -f VEE-Engine-1.0-source.zip
+          unzip -q VEE-Engine-1.0-source.zip
+          test -f vee-engine-1.0/go.mod
+          test -f vee-engine-1.0/libv2ray_android.go
+          test -f vee-engine-1.0/java/com/vee/engine/VeeEngine.java
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: vee-engine-1.0/go.mod
+          cache: true
+          cache-dependency-path: vee-engine-1.0/go.sum
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          log-accepted-android-sdk-licenses: false
+          cmdline-tools-version: '14742923'
+          packages: 'platforms;android-37.0 build-tools;37.0.0 platform-tools'
+
+      - name: Install Android NDK
+        shell: bash
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --channel=0 --install "ndk;29.0.14206865"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+
+      - name: Install pinned gomobile
+        shell: bash
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261011034528-197770444867
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Prepare Xray data assets
+        working-directory: vee-engine-1.0
+        shell: bash
+        run: |
+          mkdir -p assets data build
+          bash gen_assets.sh download
+          test -s data/geoip.dat
+          test -s data/geosite.dat
+          cp -v data/geoip.dat data/geosite.dat assets/
+
+      - name: Build gomobile Android binding
+        working-directory: vee-engine-1.0
+        shell: bash
+        run: |
+          go mod download
+          gomobile init
+          gomobile bind -v -androidapi 24 -trimpath \
+            -ldflags='-s -w -buildid= -checklinkname=0' \
+            -o build/libv2ray.aar ./
+
+      - name: Add stable VEE Java API to the AAR
+        working-directory: vee-engine-1.0
+        shell: bash
+        run: |
+          mkdir -p build/aar build/vee-classes
+          unzip -q build/libv2ray.aar -d build/aar
+          test -f build/aar/classes.jar
+          javac --release 8 -classpath build/aar/classes.jar \
+            -d build/vee-classes java/com/vee/engine/VeeEngine.java
+          jar uf build/aar/classes.jar -C build/vee-classes .
+          (cd build/aar && zip -qr ../vee-engine.aar .)
+          unzip -t build/vee-engine.aar
+
+      - name: Generate checksum and build metadata
+        working-directory: vee-engine-1.0
+        shell: bash
+        run: |
+          cd build
+          sha256sum vee-engine.aar > vee-engine.aar.sha256
+          {
+            echo "VEE Engine build"
+            echo "Commit: $GITHUB_SHA"
+            echo "Go: $(go version)"
+            echo "Java: $(java -version 2>&1 | head -n 1)"
+            echo "Xray dependency: $(grep 'github.com/xtls/xray-core' ../go.mod | head -n 1)"
+          } > BUILD-INFO.txt
+
+      - name: Upload AAR artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: vee-engine-aar-${{ github.sha }}
+          path: |
+            vee-engine-1.0/build/vee-engine.aar
+            vee-engine-1.0/build/vee-engine.aar.sha256
+            vee-engine-1.0/build/BUILD-INFO.txt
+          if-no-files-found: error
+          retention-days: 30
