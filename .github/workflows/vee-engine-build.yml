@@ -31,6 +31,37 @@ jobs:
           test -f vee-engine-1.0/libv2ray_android.go
           test -f vee-engine-1.0/java/com/vee/engine/VeeEngine.java
 
+      - name: Fix XUDP BaseKey initialization
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("vee-engine-1.0")
+          matches = []
+          for path in root.rglob("*.go"):
+              source = path.read_text()
+              old = """\t// Set XUDP encryption key
+          \tif len(key) > 0 {
+          \t\tsetEnvVariable(xudpBaseKey, key)
+          \t}
+          """
+              if old in source:
+                  matches.append((path, source, old))
+
+          if len(matches) != 1:
+              raise SystemExit(
+                  f"Expected exactly one InitCoreEnv XUDP key block, found {len(matches)}"
+              )
+
+          path, source, old = matches[0]
+          replacement = """\t// Leave XUDP BaseKey unset when no explicit key is supplied.
+          \t// Xray generates a cryptographically random 32-byte key by default.
+          """
+          path.write_text(source.replace(old, replacement, 1))
+          print(f"Patched {path}")
+          PY
+
       - name: Set up Java
         uses: actions/setup-java@v5
         with:
