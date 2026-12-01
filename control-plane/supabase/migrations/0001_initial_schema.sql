@@ -123,7 +123,10 @@ alter table public.audit_logs enable row level security;
 alter table public.app_settings enable row level security;
 
 create policy "profile read self or staff" on public.profiles for select using (id = auth.uid() or public.is_staff());
-create policy "profile update self safe fields via api only" on public.profiles for update using (id = auth.uid()) with check (id = auth.uid());
+create policy "profile update self" on public.profiles for update using (id = auth.uid()) with check (id = auth.uid());
+-- Prevent users from changing their own role or account status.
+revoke update on public.profiles from authenticated;
+grant update (display_name) on public.profiles to authenticated;
 
 create policy "devices read owner or staff" on public.devices for select using (user_id = auth.uid() or public.is_staff());
 create policy "devices insert self pending only" on public.devices for insert with check (user_id = auth.uid() and status = 'pending');
@@ -145,8 +148,7 @@ create policy "audit staff read" on public.audit_logs for select using (public.i
 create policy "settings staff read" on public.app_settings for select using (public.is_staff());
 create policy "settings owner manage" on public.app_settings for all using (public.is_owner()) with check (public.is_owner());
 
--- Create a profile for every new Supabase Auth user. New users are ordinary users,
--- never administrators. Promote the first owner manually after verifying identity.
+-- Every signup receives an ordinary user profile, never an administrator role.
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public
 as $$
