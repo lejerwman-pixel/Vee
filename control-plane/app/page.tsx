@@ -14,12 +14,11 @@ export default function Home() {
         <a className="brand" href="#"><span className="brand-mark">W</span><span>WAMATHOMO<small>CONTROL CENTRE</small></span></a>
         <div className="nav-label">WORKSPACE</div>
         <a className="nav active" href="#overview"><span>◫</span> Overview</a>
-        <a className="nav" href="/devices"><span>◎</span> Device approvals</a>
-        <a className="nav" href="/devices"><span>▣</span> Devices</a>
+        <a className="nav" href="/devices"><span>◎</span> Devices</a>
         <a className="nav" href="#configs"><span>⌘</span> VLESS configs</a>
         <a className="nav" href="#usage"><span>▥</span> Usage & analytics</a>
         <div className="nav-label second">MANAGEMENT</div>
-        <a className="nav" href="#audit"><span>≡</span> Audit logs</a>
+        <a className="nav" href="/audit"><span>≡</span> Audit logs</a>
         <a className="nav" href="#settings"><span>⚙</span> Settings</a>
         <div className="sidebar-bottom"><span className="status-dot"></span> Database connected<br/><small>Device enrollment awaiting app integration</small></div>
       </aside>
