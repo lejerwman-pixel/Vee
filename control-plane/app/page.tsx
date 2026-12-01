@@ -14,21 +14,21 @@ export default function Home() {
         <a className="brand" href="#"><span className="brand-mark">W</span><span>WAMATHOMO<small>CONTROL CENTRE</small></span></a>
         <div className="nav-label">WORKSPACE</div>
         <a className="nav active" href="#overview"><span>◫</span> Overview</a>
-        <a className="nav" href="#devices"><span>◎</span> Device approvals</a>
-        <a className="nav" href="#devices"><span>▣</span> Devices</a>
+        <a className="nav" href="/devices"><span>◎</span> Device approvals</a>
+        <a className="nav" href="/devices"><span>▣</span> Devices</a>
         <a className="nav" href="#configs"><span>⌘</span> VLESS configs</a>
         <a className="nav" href="#usage"><span>▥</span> Usage & analytics</a>
         <div className="nav-label second">MANAGEMENT</div>
         <a className="nav" href="#audit"><span>≡</span> Audit logs</a>
         <a className="nav" href="#settings"><span>⚙</span> Settings</a>
-        <div className="sidebar-bottom"><span className="status-dot"></span> Backend scaffold<br/><small>Database connection pending</small></div>
+        <div className="sidebar-bottom"><span className="status-dot"></span> Database connected<br/><small>Device enrollment awaiting app integration</small></div>
       </aside>
       <section className="content" id="overview">
-        <header className="topbar"><div><div className="eyebrow">VIĶI VPN / ADMINISTRATION</div><h1>Overview</h1></div><div className="admin-pill"><span className="avatar">A</span><span>Administrator<small>Owner account setup pending</small></span></div></header>
-        <div className="notice"><span className="notice-icon">i</span><div><strong>Initial setup in progress</strong><p>This dashboard is connected to the new application scaffold. Connect the database and configure the first owner account before managing real users or devices.</p></div></div>
-        <div className="section-head"><div><h2>System overview</h2><p>Live totals will appear after database setup and app integration.</p></div><span className="live-tag"><i></i> Awaiting live data</span></div>
+        <header className="topbar"><div><div className="eyebrow">VIĶI VPN / ADMINISTRATION</div><h1>Overview</h1></div><div className="admin-pill"><span className="avatar">A</span><span>Administrator<small>Owner account active</small></span></div></header>
+        <div className="notice"><span className="notice-icon">i</span><div><strong>Initial setup in progress</strong><p>The database and owner access are configured. Device management is ready; devices will appear after the Android app is connected to enrollment.</p></div></div>
+        <div className="section-head"><div><h2>System overview</h2><p>Live totals will populate as devices register and usage data arrives.</p></div><span className="live-tag"><i></i> Awaiting live data</span></div>
         <div className="metrics">
-          <article className="metric"><span>Total accounts</span><strong>—</strong><small>Not connected</small></article>
+          <article className="metric"><span>Total accounts</span><strong>—</strong><small>Awaiting device data</small></article>
           <article className="metric"><span>Registered devices</span><strong>—</strong><small>Not connected</small></article>
           <article className="metric"><span>Pending approvals</span><strong>—</strong><small>Not connected</small></article>
           <article className="metric"><span>Traffic this month</span><strong>—</strong><small>Not connected</small></article>
