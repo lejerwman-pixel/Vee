@@ -17,6 +17,18 @@ export default function LoginPage() {
       const supabase = createClient();
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error('Sign-in could not be verified.');
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('role,status')
+        .eq('id', user.id)
+        .maybeSingle();
+      if (profileError) throw profileError;
+      if (profile?.role !== 'owner' || profile?.status !== 'active') {
+        await supabase.auth.signOut();
+        throw new Error('This account is not enabled as the WAMATHOMO administrator.');
+      }
       window.location.assign('/');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Sign-in failed.');
