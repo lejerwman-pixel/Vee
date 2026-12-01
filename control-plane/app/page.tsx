@@ -1,5 +1,5 @@
 const sections = [
-  { title: 'Accounts', detail: 'Registration, roles, access status and account recovery', count: 'AUTH' },
+  { title: 'Admin access', detail: 'Single administrator account and secure access controls', count: 'AUTH' },
   { title: 'Devices', detail: 'Automatic registration, blocks and app versions', count: 'DEV' },
   { title: 'VLESS configs', detail: 'Encrypted configuration vault and device assignments', count: 'CFG' },
   { title: 'Usage analytics', detail: 'Daily and monthly upload, download and session totals', count: 'USG' },
@@ -14,7 +14,7 @@ export default function Home() {
         <a className="brand" href="#"><span className="brand-mark">W</span><span>WAMATHOMO<small>CONTROL CENTRE</small></span></a>
         <div className="nav-label">WORKSPACE</div>
         <a className="nav active" href="#overview"><span>◫</span> Overview</a>
-        <a className="nav" href="#accounts"><span>◎</span> Accounts</a>
+        <a className="nav" href="#devices"><span>◎</span> Device approvals</a>
         <a className="nav" href="#devices"><span>▣</span> Devices</a>
         <a className="nav" href="#configs"><span>⌘</span> VLESS configs</a>
         <a className="nav" href="#usage"><span>▥</span> Usage & analytics</a>
@@ -30,7 +30,7 @@ export default function Home() {
         <div className="metrics">
           <article className="metric"><span>Total accounts</span><strong>—</strong><small>Not connected</small></article>
           <article className="metric"><span>Registered devices</span><strong>—</strong><small>Not connected</small></article>
-          <article className="metric"><span>Active devices</span><strong>—</strong><small>Not connected</small></article>
+          <article className="metric"><span>Pending approvals</span><strong>—</strong><small>Not connected</small></article>
           <article className="metric"><span>Traffic this month</span><strong>—</strong><small>Not connected</small></article>
         </div>
         <div className="section-head modules-head"><div><h2>Management modules</h2><p>Core areas planned for the control centre.</p></div></div>
