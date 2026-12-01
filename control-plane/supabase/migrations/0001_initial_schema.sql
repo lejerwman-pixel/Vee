@@ -144,7 +144,7 @@ grant update (display_name) on public.profiles to authenticated;
 grant select, insert, update, delete on public.devices, public.vpn_configs,
   public.device_config_assignments, public.app_settings to authenticated;
 grant select on public.usage_events, public.usage_daily, public.audit_logs to authenticated;
-revoke all on public.usage_events, public.usage_daily, public.audit_logs from anon, authenticated;
+revoke insert, update, delete on public.usage_events, public.usage_daily, public.audit_logs from anon, authenticated;
 
 -- Supabase Dashboard-created auth users start as pending; owner promotion is a manual,
 -- one-time operator action after the sole administrator account has been created.
