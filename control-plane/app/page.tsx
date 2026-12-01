@@ -1,6 +1,6 @@
 const sections = [
   { title: 'Accounts', detail: 'Registration, roles, access status and account recovery', count: 'AUTH' },
-  { title: 'Devices', detail: 'Device IDs, approval queue, blocks and app versions', count: 'DEV' },
+  { title: 'Devices', detail: 'Automatic registration, blocks and app versions', count: 'DEV' },
   { title: 'VLESS configs', detail: 'Encrypted configuration vault and device assignments', count: 'CFG' },
   { title: 'Usage analytics', detail: 'Daily and monthly upload, download and session totals', count: 'USG' },
   { title: 'Audit trail', detail: 'Administrator actions and security events', count: 'LOG' },
@@ -30,7 +30,7 @@ export default function Home() {
         <div className="metrics">
           <article className="metric"><span>Total accounts</span><strong>—</strong><small>Not connected</small></article>
           <article className="metric"><span>Registered devices</span><strong>—</strong><small>Not connected</small></article>
-          <article className="metric"><span>Pending approvals</span><strong>—</strong><small>Not connected</small></article>
+          <article className="metric"><span>Active devices</span><strong>—</strong><small>Not connected</small></article>
           <article className="metric"><span>Traffic this month</span><strong>—</strong><small>Not connected</small></article>
         </div>
         <div className="section-head modules-head"><div><h2>Management modules</h2><p>Core areas planned for the control centre.</p></div></div>
