@@ -1,22 +1,22 @@
--- WAMATHOMO initial schema. Apply through Supabase SQL editor after project connection.
+-- WAMATHOMO control plane: single-owner administration, no customer accounts.
 create extension if not exists pgcrypto;
 
 create type public.device_status as enum ('pending', 'approved', 'blocked', 'revoked');
-create type public.account_status as enum ('active', 'suspended', 'closed');
+create type public.profile_status as enum ('pending', 'active', 'disabled');
 
 create table public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   email text,
   display_name text,
-  role text not null default 'user' check (role in ('user','support','admin','owner')),
-  status public.account_status not null default 'active',
+  role text not null default 'pending' check (role in ('pending', 'owner')),
+  status public.profile_status not null default 'pending',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+create unique index profiles_single_owner_idx on public.profiles ((role)) where role = 'owner';
 
 create table public.devices (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profiles(id) on delete cascade,
   device_id text not null unique,
   device_name text,
   platform text,
@@ -29,13 +29,13 @@ create table public.devices (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
-create index devices_user_id_idx on public.devices(user_id);
 create index devices_status_idx on public.devices(status);
+create index devices_last_seen_idx on public.devices(last_seen_at desc);
 
 create table public.vpn_configs (
   id uuid primary key default gen_random_uuid(),
   name text not null,
-  protocol text not null default 'vless' check (protocol in ('vless')),
+  protocol text not null default 'vless' check (protocol = 'vless'),
   config_ciphertext text not null,
   config_nonce text not null,
   config_key_version integer not null default 1,
@@ -95,23 +95,18 @@ create table public.app_settings (
   updated_at timestamptz not null default now()
 );
 
-create or replace function public.is_staff()
-returns boolean language sql stable security definer set search_path = public
-as $$
-  select exists (
-    select 1 from public.profiles
-    where id = auth.uid() and role in ('support','admin','owner') and status = 'active'
-  );
-$$;
-
 create or replace function public.is_owner()
-returns boolean language sql stable security definer set search_path = public
+returns boolean
+language sql stable security definer
+set search_path = public, pg_temp
 as $$
   select exists (
     select 1 from public.profiles
     where id = auth.uid() and role = 'owner' and status = 'active'
   );
 $$;
+revoke all on function public.is_owner() from public, anon;
+grant execute on function public.is_owner() to authenticated;
 
 alter table public.profiles enable row level security;
 alter table public.devices enable row level security;
@@ -122,43 +117,53 @@ alter table public.usage_daily enable row level security;
 alter table public.audit_logs enable row level security;
 alter table public.app_settings enable row level security;
 
-create policy "profile read self or staff" on public.profiles for select using (id = auth.uid() or public.is_staff());
-create policy "profile update self" on public.profiles for update using (id = auth.uid()) with check (id = auth.uid());
--- Prevent users from changing their own role or account status.
-revoke update on public.profiles from authenticated;
+create policy "profile self or owner read" on public.profiles
+  for select to authenticated using (id = auth.uid() or public.is_owner());
+create policy "owner manages profiles" on public.profiles
+  for all to authenticated using (public.is_owner()) with check (public.is_owner());
+
+create policy "owner manages devices" on public.devices
+  for all to authenticated using (public.is_owner()) with check (public.is_owner());
+create policy "owner manages configs" on public.vpn_configs
+  for all to authenticated using (public.is_owner()) with check (public.is_owner());
+create policy "owner manages assignments" on public.device_config_assignments
+  for all to authenticated using (public.is_owner()) with check (public.is_owner());
+create policy "owner reads usage events" on public.usage_events
+  for select to authenticated using (public.is_owner());
+create policy "owner reads daily usage" on public.usage_daily
+  for select to authenticated using (public.is_owner());
+create policy "owner reads audit logs" on public.audit_logs
+  for select to authenticated using (public.is_owner());
+create policy "owner manages settings" on public.app_settings
+  for all to authenticated using (public.is_owner()) with check (public.is_owner());
+
+-- Users cannot elevate their own account or create additional owner accounts.
+revoke all on public.profiles from anon, authenticated;
+grant select on public.profiles to authenticated;
 grant update (display_name) on public.profiles to authenticated;
+grant select, insert, update, delete on public.devices, public.vpn_configs,
+  public.device_config_assignments, public.app_settings to authenticated;
+grant select on public.usage_events, public.usage_daily, public.audit_logs to authenticated;
+revoke all on public.usage_events, public.usage_daily, public.audit_logs from anon, authenticated;
 
-create policy "devices read owner or staff" on public.devices for select using (user_id = auth.uid() or public.is_staff());
-create policy "devices insert self pending only" on public.devices for insert with check (user_id = auth.uid() and status = 'pending');
-create policy "devices update staff only" on public.devices for update using (public.is_staff()) with check (public.is_staff());
-
-create policy "configs staff only" on public.vpn_configs for all using (public.is_staff()) with check (public.is_staff());
-create policy "assignments read device owner or staff" on public.device_config_assignments for select using (
-  public.is_staff() or exists (select 1 from public.devices d where d.id = device_id and d.user_id = auth.uid())
-);
-create policy "assignments staff manage" on public.device_config_assignments for all using (public.is_staff()) with check (public.is_staff());
-
-create policy "usage read device owner or staff" on public.usage_events for select using (
-  public.is_staff() or exists (select 1 from public.devices d where d.id = device_id and d.user_id = auth.uid())
-);
-create policy "usage daily read device owner or staff" on public.usage_daily for select using (
-  public.is_staff() or exists (select 1 from public.devices d where d.id = device_id and d.user_id = auth.uid())
-);
-create policy "audit staff read" on public.audit_logs for select using (public.is_staff());
-create policy "settings staff read" on public.app_settings for select using (public.is_staff());
-create policy "settings owner manage" on public.app_settings for all using (public.is_owner()) with check (public.is_owner());
-
--- Every signup receives an ordinary user profile, never an administrator role.
-create or replace function public.handle_new_user()
-returns trigger language plpgsql security definer set search_path = public
+-- Supabase Dashboard-created auth users start as pending; owner promotion is a manual,
+-- one-time operator action after the sole administrator account has been created.
+create or replace function public.handle_new_auth_user()
+returns trigger
+language plpgsql security definer
+set search_path = public, pg_temp
 as $$
 begin
-  insert into public.profiles (id, email, display_name)
-  values (new.id, new.email, coalesce(new.raw_user_meta_data->>'display_name',''));
+  insert into public.profiles (id, email, display_name, role, status)
+  values (new.id, new.email, coalesce(new.raw_user_meta_data->>'display_name', ''), 'pending', 'pending');
   return new;
 end;
 $$;
+revoke all on function public.handle_new_auth_user() from public, anon, authenticated;
 
 create trigger on_auth_user_created
   after insert on auth.users
-  for each row execute procedure public.handle_new_user();
+  for each row execute procedure public.handle_new_auth_user();
+
+-- No policies permit public device writes. Device enrollment, approval, config delivery,
+-- and usage ingestion must go through authenticated server endpoints using server-only secrets.
