@@ -4,10 +4,14 @@ import { NextResponse, type NextRequest } from 'next/server';
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+
+  const pathname = request.nextUrl.pathname;
+  const isLogin = pathname === '/login';
+  const isHealth = pathname.startsWith('/api/health');
 
   if (!url || !key) {
-    if (request.nextUrl.pathname === '/login' || request.nextUrl.pathname.startsWith('/api/health')) return response;
+    if (isLogin || isHealth) return response;
     return NextResponse.redirect(new URL('/login', request.url));
   }
 
@@ -23,11 +27,26 @@ export async function middleware(request: NextRequest) {
   });
 
   const { data: { user } } = await supabase.auth.getUser();
-  const isLogin = request.nextUrl.pathname === '/login';
-  if (!user && !isLogin && !request.nextUrl.pathname.startsWith('/api/health')) {
+
+  if (!user) {
+    if (isLogin || isHealth) return response;
     return NextResponse.redirect(new URL('/login', request.url));
   }
-  if (user && isLogin) return NextResponse.redirect(new URL('/', request.url));
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('role,status')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  const isOwner = profile?.role === 'owner' && profile?.status === 'active';
+
+  if (!isOwner) {
+    if (isLogin || isHealth) return response;
+    return NextResponse.redirect(new URL('/login?error=admin_only', request.url));
+  }
+
+  if (isLogin) return NextResponse.redirect(new URL('/', request.url));
   return response;
 }
 
