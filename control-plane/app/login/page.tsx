@@ -4,7 +4,6 @@ import { FormEvent, useState } from 'react';
 import { createClient } from '../../lib/supabase-browser';
 
 export default function LoginPage() {
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
@@ -16,17 +15,11 @@ export default function LoginPage() {
     setMessage('');
     try {
       const supabase = createClient();
-      if (mode === 'signup') {
-        const { error } = await supabase.auth.signUp({ email, password });
-        if (error) throw error;
-        setMessage('Account created. Check your email if confirmation is enabled, then sign in.');
-      } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-        window.location.assign('/');
-      }
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      window.location.assign('/');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Something went wrong.');
+      setMessage(error instanceof Error ? error.message : 'Sign-in failed.');
     } finally {
       setBusy(false);
     }
@@ -35,17 +28,16 @@ export default function LoginPage() {
   return (
     <main className="auth-shell">
       <section className="auth-card">
-        <a className="brand auth-brand" href="/"><span className="brand-mark">W</span><span>WAMATHOMO<small>VIĶI VPN CONTROL CENTRE</small></span></a>
-        <div className="eyebrow">ACCOUNT ACCESS</div>
-        <h1>{mode === 'login' ? 'Welcome back' : 'Create your account'}</h1>
-        <p className="auth-subtitle">Use your email and password to access your account.</p>
+        <a className="brand auth-brand" href="/"><span className="brand-mark">W</span><span>WAMATHOMO<small>ADMIN CONTROL CENTRE</small></span></a>
+        <div className="eyebrow">ADMINISTRATOR ACCESS</div>
+        <h1>Sign in</h1>
+        <p className="auth-subtitle">This portal is restricted to the WAMATHOMO administrator. Customer accounts and public registration are not available here.</p>
         <form onSubmit={submit} className="auth-form">
-          <label>Email address<input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" /></label>
-          <label>Password<input type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={8} required value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 8 characters" /></label>
-          <button type="submit" disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}</button>
+          <label>Administrator email<input type="email" autoComplete="username" required value={email} onChange={e => setEmail(e.target.value)} placeholder="Admin email" /></label>
+          <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} placeholder="Your password" /></label>
+          <button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in to dashboard'}</button>
         </form>
         {message && <p className="auth-message" role="status">{message}</p>}
-        <p className="auth-switch">{mode === 'login' ? 'New to VIĶI VPN?' : 'Already have an account?'} <button type="button" className="text-button" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setMessage(''); }}>{mode === 'login' ? 'Create account' : 'Sign in'}</button></p>
       </section>
     </main>
   );
