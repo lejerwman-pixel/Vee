@@ -28,7 +28,13 @@ Deno.serve(async(req:Request)=>{
  const {data:device,error:deviceError}=await db.from("devices").select("id,status,credential_hash").eq("device_id",deviceId).maybeSingle();
  if(deviceError){console.error("device lookup failed",deviceError);return reply(503,{error:"Device service unavailable."});}
  if(!device||!device.credential_hash||device.credential_hash!==await hash(secret))return reply(401,{error:"Device authentication failed."});
- if(device.status!=="approved")return reply(403,{status:device.status,error:"Device is not approved."});
+ if(device.status!=="approved"){
+  const {data:activeSessions}=await db.from("vpn_sessions").select("session_id,upload_bytes,download_bytes").eq("device_id",device.id).eq("state","active");
+  for(const session of activeSessions||[]){
+   await db.rpc("record_vpn_heartbeat",{p_session_id:session.session_id,p_device_id:device.id,p_upload_bytes:Number(session.upload_bytes||0),p_download_bytes:Number(session.download_bytes||0),p_close:true});
+  }
+  return reply(403,{status:device.status,error:"Device is not approved."});
+ }
  if(action==="configs"){
   const {data,error}=await db.from("device_config_assignments").select("config_id,config:vpn_configs(id,name,protocol,config_ciphertext,config_nonce,config_key_version,enabled,expires_at)").eq("device_id",device.id);
   if(error){console.error("config assignment lookup failed",error);return reply(503,{error:"Could not load assigned configurations."});}
