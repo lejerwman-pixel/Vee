@@ -71,6 +71,8 @@ export default function AuditPage() {
         <a className="nav" href="/configs"><span>⌘</span> VLESS configs</a>
         <a className="nav" href="/usage"><span>▥</span> Usage & analytics</a>
         <div className="nav-label second">MANAGEMENT</div>
+        <a className="nav" href="/limits"><span>◷</span> Data & days limits</a>
+        <a className="nav" href="/messages"><span>✉</span> App messages</a>
         <a className="nav active" href="/audit"><span>≡</span> Audit logs</a>
         <div className="sidebar-bottom"><span className="status-dot" style={{ background: '#2fa875' }}></span> Database connected<br/><small>Owner-only activity history</small></div>
       </aside>
