@@ -31,7 +31,7 @@ export default function UsagePage(){
  return <main className="shell">
   <aside className="sidebar"><a className="brand" href="/"><span className="brand-mark">W</span><span>WAMATHOMO<small>CONTROL CENTRE</small></span></a>
    <div className="nav-label">WORKSPACE</div><a className="nav" href="/">◫ Overview</a><a className="nav" href="/devices">◎ Devices</a><a className="nav" href="/configs">⌘ VLESS configs</a><a className="nav active" href="/usage">▥ Usage & analytics</a>
-   <div className="nav-label second">MANAGEMENT</div><a className="nav" href="/audit">≡ Audit logs</a><div className="sidebar-bottom"><span className="status-dot" style={{background:'#2fa875'}}/> Usage accounting<br/><small>Device-reported tunnel counters</small></div>
+   <div className="nav-label second">MANAGEMENT</div><a className="nav" href="/limits">◷ Data & days limits</a><a className="nav" href="/messages">✉ App messages</a><a className="nav" href="/audit">≡ Audit logs</a><div className="sidebar-bottom"><span className="status-dot" style={{background:'#2fa875'}}/> Usage accounting<br/><small>Device-reported tunnel counters</small></div>
   </aside>
   <section className="content device-content">
    <header className="topbar"><div><div className="eyebrow">VIĶI VPN / ANALYTICS</div><h1>Usage & analytics</h1></div><div className="admin-pill"><span className="avatar">A</span><span>Administrator<small>Owner access</small></span></div></header>
