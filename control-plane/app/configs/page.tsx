@@ -3,9 +3,30 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '../../lib/supabase-browser';
 
-type Config = { id:string; name:string; protocol:string; enabled:boolean; expires_at:string|null; created_at:string };
+type Config = {
+  id:string;
+  name:string;
+  protocol:string;
+  enabled:boolean;
+  expires_at:string|null;
+  created_at:string;
+  host_data_limit_bytes:number|string;
+  host_used_bytes:number|string;
+  host_exhausted_at:string|null;
+};
 type Device = { id:string; device_id:string; device_name:string|null; status:string };
 type Assignment = { id:string; device_id:string; config_id:string; assigned_at:string };
+
+const GB = 1024 ** 3;
+const bytesLabel = (value:number|string) => {
+  const n = Number(value) || 0;
+  if (n === 0) return '0 B';
+  const units = ['B','KB','MB','GB','TB'];
+  let amount = n, index = 0;
+  while (amount >= 1024 && index < units.length - 1) { amount /= 1024; index++; }
+  return amount.toFixed(index >= 2 ? 2 : 1) + ' ' + units[index];
+};
+const quotaLabel = (value:number|string) => Number(value) > 0 ? bytesLabel(value) : 'Unlimited';
 
 export default function ConfigsPage() {
   const [configs,setConfigs]=useState<Config[]>([]);
@@ -20,6 +41,7 @@ export default function ConfigsPage() {
   const [loading,setLoading]=useState(true);
   const [message,setMessage]=useState('');
   const [editing,setEditing]=useState<string|null>(null);
+  const [quotaDrafts,setQuotaDrafts]=useState<Record<string,string>>({});
 
   const call=useCallback(async (body:Record<string,unknown>)=>{
     const supabase=createClient();
@@ -33,7 +55,13 @@ export default function ConfigsPage() {
     setLoading(true);setMessage('');
     try{
       const data=await call({action:'list'});
-      setConfigs(data.configs||[]);setDevices(data.devices||[]);setAssignments(data.assignments||[]);
+      const nextConfigs=(data.configs||[]) as Config[];
+      setConfigs(nextConfigs);setDevices(data.devices||[]);setAssignments(data.assignments||[]);
+      setQuotaDrafts(current=>{
+        const next={...current};
+        nextConfigs.forEach(c=>{if(next[c.id]===undefined)next[c.id]=Number(c.host_data_limit_bytes||0)?String(Number((Number(c.host_data_limit_bytes)/GB).toFixed(3))):'0';});
+        return next;
+      });
     }catch(e){setMessage(e instanceof Error?e.message:'Could not load configuration data.');}
     finally{setLoading(false);}
   },[call]);
@@ -74,6 +102,30 @@ export default function ConfigsPage() {
     catch(e){setMessage(e instanceof Error?e.message:'Could not remove assignment.');}
     finally{setBusy(false);}
   }
+  async function saveHostLimit(c:Config){
+    const gb=Number(quotaDrafts[c.id]??'0');
+    if(!Number.isFinite(gb)||gb<0||!Number.isSafeInteger(Math.round(gb*GB))){
+      setMessage('Enter a valid non-negative host allowance in GB.');return;
+    }
+    const bytes=Math.round(gb*GB);
+    setBusy(true);setMessage('');
+    try{
+      await call({action:'host_limit_set',id:c.id,host_data_limit_bytes:bytes});
+      setMessage(bytes===0?'Shared host allowance set to unlimited.':'Shared host allowance updated. The cap applies across all devices using this host.');
+      await load();
+    }catch(e){setMessage(e instanceof Error?e.message:'Could not update shared host allowance.');}
+    finally{setBusy(false);}
+  }
+  async function resetHostUsage(c:Config){
+    if(!window.confirm('Reset shared usage for "'+c.name+'"? This resets the host total for every device using this configuration. The allowance will not reset automatically.'))return;
+    setBusy(true);setMessage('');
+    try{
+      await call({action:'host_limit_reset',id:c.id});
+      setMessage('Shared host usage reset manually. All devices using this host now share the reset allowance.');
+      await load();
+    }catch(e){setMessage(e instanceof Error?e.message:'Could not reset shared host usage.');}
+    finally{setBusy(false);}
+  }
   function deviceLabel(id:string){const d=devices.find(x=>x.id===id);return d?.device_name||d?.device_id||id;}
 
   return <main className="shell">
@@ -98,11 +150,28 @@ export default function ConfigsPage() {
         <p className="device-platform">Supported link formats: VLESS, Trojan, VMess, Shadowsocks and SSH. Raw links are sent only to the server for encryption and are not returned by the listing API.</p>
       </form>
       <div className="device-intro"><div><h2>Stored configurations</h2><p>{configs.length} configuration(s) in the encrypted vault.</p></div></div>
-      <div className="device-table-wrap"><table className="device-table"><thead><tr><th>CONFIGURATION</th><th>PROTOCOL</th><th>STATUS</th><th>EXPIRES</th><th>ACTIONS</th></tr></thead><tbody>
-        {loading?<tr><td colSpan={5} className="empty-cell">Loading…</td></tr>:configs.length===0?<tr><td colSpan={5} className="empty-cell">No configurations yet.</td></tr>:configs.map(c=><tr key={c.id}>
-          <td><strong>{c.name}</strong><small className="device-id">{c.id}</small></td><td>{c.protocol.toUpperCase()}</td><td><span className={c.enabled?'status-chip status-approved':'status-chip status-blocked'}>{c.enabled?'enabled':'disabled'}</span></td><td>{c.expires_at?new Date(c.expires_at).toLocaleString():'Never'}</td>
-          <td><div className="device-actions"><button className="action-secondary" disabled={busy} onClick={()=>void toggle(c)}>{c.enabled?'Disable':'Enable'}</button><button className="action-danger" disabled={busy} onClick={()=>void remove(c)}>Delete</button></div></td>
-        </tr>)}</tbody></table></div>
+      <div className="device-table-wrap"><table className="device-table"><thead><tr><th>CONFIGURATION</th><th>PROTOCOL</th><th>STATUS</th><th>SHARED HOST USAGE</th><th>HOST ALLOWANCE</th><th>EXPIRES</th><th>ACTIONS</th></tr></thead><tbody>
+        {loading?<tr><td colSpan={7} className="empty-cell">Loading…</td></tr>:configs.length===0?<tr><td colSpan={7} className="empty-cell">No configurations yet.</td></tr>:configs.map(c=>{
+          const used=Number(c.host_used_bytes||0),limit=Number(c.host_data_limit_bytes||0),remaining=limit>0?Math.max(0,limit-used):null;
+          const exhausted=Boolean(c.host_exhausted_at)||(limit>0&&used>=limit);
+          return <tr key={c.id}>
+            <td><strong>{c.name}</strong><small className="device-id">{c.id}</small></td>
+            <td>{c.protocol.toUpperCase()}</td>
+            <td><span className={c.enabled?'status-chip status-approved':'status-chip status-blocked'}>{c.enabled?'enabled':'disabled'}</span></td>
+            <td><strong>{bytesLabel(used)}</strong><small className="device-platform">{remaining===null?'No shared cap':bytesLabel(remaining)+' remaining'}</small></td>
+            <td>
+              <span className={'status-chip '+(exhausted?'status-blocked':'status-approved')}>{exhausted?'exhausted':limit>0?'active cap':'unlimited'}</span>
+              <div className="host-quota-control">
+                <input aria-label={'Shared host allowance in GB for '+c.name} type="number" min="0" step="0.1" value={quotaDrafts[c.id]??'0'} onChange={e=>setQuotaDrafts(v=>({...v,[c.id]:e.target.value}))}/>
+                <button className="action-secondary" disabled={busy} onClick={()=>void saveHostLimit(c)}>Set GB</button>
+              </div>
+              <small className="device-platform">Current cap: {quotaLabel(limit)}</small>
+            </td>
+            <td>{c.expires_at?new Date(c.expires_at).toLocaleString():'Never'}</td>
+            <td><div className="device-actions"><button className="action-secondary" disabled={busy} onClick={()=>void resetHostUsage(c)}>Reset shared usage</button><button className="action-secondary" disabled={busy} onClick={()=>void toggle(c)}>{c.enabled?'Disable':'Enable'}</button><button className="action-danger" disabled={busy} onClick={()=>void remove(c)}>Delete</button></div></td>
+          </tr>;
+        })}</tbody></table></div>
+      <p className="audit-footnote">Host usage is one shared pool across every device assigned to that configuration. Usage is not reset automatically; use “Reset shared usage” only when you intentionally renew the pool. Reported traffic can overshoot the cap between device heartbeat updates.</p>
       <div className="device-intro" style={{marginTop:28}}><div><h2>Assign to devices</h2><p>Only approved devices can receive configurations.</p></div></div>
       <div className="card" style={{padding:18,marginBottom:18}}>
         <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(210px,1fr))',gap:12}}>
