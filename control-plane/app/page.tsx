@@ -35,7 +35,7 @@ export default function Home(){
  return <main className="shell">
   <aside className="sidebar"><a className="brand" href="/"><span className="brand-mark">W</span><span>WAMATHOMO<small>CONTROL CENTRE</small></span></a>
    <div className="nav-label">WORKSPACE</div><a className="nav active" href="/">◫ Overview</a><a className="nav" href="/devices">◎ Devices</a><a className="nav" href="/configs">⌘ VLESS configs</a><a className="nav" href="/usage">▥ Usage & analytics</a>
-   <div className="nav-label second">MANAGEMENT</div><a className="nav" href="/audit">≡ Audit logs</a>
+   <div className="nav-label second">MANAGEMENT</div><a className="nav" href="/limits">◷ Data & days limits</a><a className="nav" href="/messages">✉ App messages</a><a className="nav" href="/audit">≡ Audit logs</a>
    <div className="sidebar-bottom"><span className="status-dot" style={{background:'#2fa875'}}/> Control plane online<br/><small>Owner-only management</small></div>
   </aside>
   <section className="content" id="overview">
